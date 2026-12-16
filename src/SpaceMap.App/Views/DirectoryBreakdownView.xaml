@@ -4,7 +4,7 @@
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,8">
             <TextBlock Text="Minimum real size (bytes):" VerticalAlignment="Center" />
-            <TextBox Width="120"
+            <TextBox Width="120" Padding="5,3" BorderBrush="#BCD0C7"
                      Margin="8,0,0,0"
                      ToolTip="Enter a non-negative whole number or clear to show all items"
                      Text="{Binding DirectoryBreakdown.MinimumSizeBytes, UpdateSourceTrigger=PropertyChanged, Delay=300, ValidatesOnExceptions=True}" />
@@ -15,12 +15,34 @@
             <Button Command="{Binding NextPageCommand}" Content="Next" Padding="8,3" />
         </StackPanel>
         <DataGrid AutoGenerateColumns="False"
+                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E4EBE7"
+                  RowHeight="30" ColumnHeaderHeight="32" BorderBrush="#DFE8E3"
+                  AlternatingRowBackground="#F6F9F7" Background="White"
                   IsReadOnly="True" SelectionMode="Single" CanUserSortColumns="False"
                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                   EnableRowVirtualization="True"
                   HeadersVisibility="Column"
                   ItemsSource="{Binding DirectoryBreakdown.Items}"
                   SelectedItem="{Binding Results.SelectedItem, Mode=TwoWay}">
+            <DataGrid.Resources>
+                <Style TargetType="DataGridColumnHeader">
+                    <Setter Property="Background" Value="#E6F0EB" />
+                    <Setter Property="Foreground" Value="#275146" />
+                    <Setter Property="Padding" Value="7,0" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </Style>
+                <Style TargetType="DataGridCell">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="DataGridCell">
+                                <Border Background="{TemplateBinding Background}" Padding="6,0">
+                                    <ContentPresenter VerticalAlignment="Center" />
+                                </Border>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </DataGrid.Resources>
             <DataGrid.RowStyle>
                 <Style TargetType="DataGridRow">
                     <EventSetter Event="MouseDoubleClick" Handler="OpenDirectory" />
@@ -39,10 +61,10 @@
             </DataGrid.RowStyle>
             <DataGrid.Columns>
                 <DataGridTextColumn Width="*" MinWidth="180" Binding="{Binding Name, Mode=OneWay}" Header="Name" />
-                <DataGridTextColumn Width="Auto" Binding="{Binding Kind}" Header="Type" />
-                <DataGridTextColumn Width="Auto" Binding="{Binding RealSizeBytes, Converter={StaticResource Size}, Mode=OneWay}" Header="Real size" />
-                <DataGridTextColumn Width="Auto" Binding="{Binding LogicalSizeBytes, Converter={StaticResource Size}, Mode=OneWay}" Header="Logical size" />
-                <DataGridCheckBoxColumn Width="55" Binding="{Binding Partial}" Header="Partial" />
+                <DataGridTextColumn Width="78" Binding="{Binding Kind}" Header="Type" />
+                <DataGridTextColumn Width="104" Binding="{Binding RealSizeBytes, Converter={StaticResource Size}, Mode=OneWay}" Header="Real size" />
+                <DataGridTextColumn Width="104" Binding="{Binding LogicalSizeBytes, Converter={StaticResource Size}, Mode=OneWay}" Header="Logical size" />
+                <DataGridCheckBoxColumn Width="65" Binding="{Binding Partial}" Header="Partial" />
             </DataGrid.Columns>
         </DataGrid>
     </DockPanel>

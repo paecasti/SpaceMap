@@ -23,6 +23,8 @@ public sealed class StartupFlowTests
         await viewModel.InitializeAsync();
 
         viewModel.Navigation.CurrentPath.Should().Be(@"C:\demo");
+        viewModel.ScanWorkspace.ScopePath.Should().Be(@"C:\demo");
+        viewModel.ScanWorkspace.StatusText.Should().Be("Restored");
         viewModel.RestoredSnapshotBanner.IsVisible.Should().BeTrue();
     }
 
