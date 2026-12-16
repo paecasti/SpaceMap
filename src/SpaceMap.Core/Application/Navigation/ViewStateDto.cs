@@ -9,7 +9,10 @@ public sealed record ListChildItem(
     NodeKind Kind,
     long RealSizeBytes,
     long LogicalSizeBytes,
-    bool Partial);
+    bool Partial)
+{
+    public string Name => System.IO.Path.GetFileName(Path.TrimEnd('\\', '/'));
+}
 
 public sealed record ChildListingResult(
     string Path,

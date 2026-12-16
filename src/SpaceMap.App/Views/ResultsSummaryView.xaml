@@ -1,9 +1,12 @@
 <UserControl x:Class="SpaceMap.App.Views.ResultsSummaryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel>
-        <TextBlock FontSize="18" FontWeight="SemiBold" Text="Top findings" />
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Top findings" />
         <ListBox Margin="0,8,0,0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.CanContentScroll="False"
                  ItemsSource="{Binding ResultsSummary.TopItems}"
                  SelectedItem="{Binding Results.SelectedItem, Mode=TwoWay}">
             <ListBox.ItemTemplate>
@@ -16,12 +19,12 @@
                                 CommandParameter="{Binding Path}"
                                 Content=">" />
                         <StackPanel>
-                            <TextBlock FontWeight="SemiBold" Text="{Binding Path}" TextWrapping="Wrap" />
+                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{Binding RealSizeBytes, StringFormat='Real: {0:N0} bytes'}" />
                         </StackPanel>
                     </DockPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-    </StackPanel>
+    </DockPanel>
 </UserControl>
