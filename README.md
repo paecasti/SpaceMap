@@ -31,3 +31,15 @@ dotnet build SpaceMap.sln
 dotnet test SpaceMap.sln
 dotnet run --project src/SpaceMap.App/SpaceMap.App.csproj
 ```
+
+## Pull requests
+
+Open a pull request from a branch in this repository to `main`. GitHub Actions
+runs `dotnet test SpaceMap.sln --configuration Release` on Windows. Once Codex
+reports no findings on the latest commit, the workflow requests a squash merge.
+GitHub requires both `windows-tests` and `codex-approval` to pass and all review
+conversations to be resolved.
+
+To request a fresh review, comment `@codex review` on the pull request.
+The approval workflow skips forks, so a maintainer must bring external changes
+onto a trusted branch in this repository before merging.
