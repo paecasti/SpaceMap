@@ -156,6 +156,7 @@ public sealed class MainWindowViewModel : ObservableObject
             : ScanWorkspace.ScopePath;
 
         OmittedItems.Items.Clear();
+        ResultsSummary.Show([]);
         ScanIssuePanel.Items.Clear();
         var response = await _diskScanService.StartScanAsync(new ScanScope(ScopeMode.SinglePath, [scopePath]));
         ScanId = response.ScanId;
@@ -268,16 +269,8 @@ public sealed class MainWindowViewModel : ObservableObject
             {
                 Results.SelectedItem = null;
                 DirectoryBreakdown.SetPage(result, offset);
-                ResultsSummary.TopItems.Clear();
+                ResultsSummary.Show(result.Items);
                 Navigation.BreadcrumbItems.Clear();
-
-                foreach (var item in result.Items)
-                {
-                    if (item.Kind == NodeKind.Directory && ResultsSummary.TopItems.Count < 8)
-                    {
-                        ResultsSummary.TopItems.Add(item);
-                    }
-                }
 
                 foreach (var breadcrumb in result.Breadcrumb)
                 {
@@ -323,10 +316,10 @@ public sealed class MainWindowViewModel : ObservableObject
         RunOnUiThread(
             () =>
             {
-                ResultsSummary.TopItems.Clear();
-                foreach (var item in breakdown.TopContributors)
+                if (breakdown.ScanId == ScanId && HasActiveScan)
                 {
-                    ResultsSummary.TopItems.Add(new ListChildItem(item.Path, item.Kind, item.RealSizeBytes, item.LogicalSizeBytes, item.Partial));
+                    ResultsSummary.Show(breakdown.TopContributors.Select(item =>
+                        new ListChildItem(item.Path, item.Kind, item.RealSizeBytes, item.LogicalSizeBytes, item.Partial)));
                 }
             });
     }
