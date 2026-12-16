@@ -1,9 +1,10 @@
 name: Codex Approval
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
-    branches: [main]
+  # Use the default branch verifier. Never load PR code or artifacts here.
+  workflow_run:
+    workflows: [SpaceMap CI]
+    types: [requested]
   issue_comment:
     types: [created, edited, deleted]
 
@@ -16,16 +17,19 @@ jobs:
       statuses: write
 
     if: >-
-      (github.event_name == 'pull_request_target' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        (github.event.action != 'edited' || github.event.changes.base.ref.from != null)) ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.head_repository.id == github.event.repository.id &&
+        github.event.workflow_run.pull_requests[0].base.ref == 'main' &&
+        github.event.workflow_run.pull_requests[0].head.sha == github.event.workflow_run.head_sha &&
+        !github.event.workflow_run.pull_requests[1]) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
         github.event.comment.user.login == 'chatgpt-codex-connector[bot]' &&
         github.event.comment.user.id == 199175422 &&
         (contains(github.event.comment.body, '<!-- codex-pull-request-review-summary -->') ||
          contains(github.event.changes.body.from, '<!-- codex-pull-request-review-summary -->')))
     concurrency:
-      group: codex-${{ github.event.pull_request.number || github.event.issue.number }}
+      group: codex-${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number }}
       cancel-in-progress: true
 
     runs-on: ubuntu-latest
@@ -36,8 +40,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
-          EVENT_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number }}
+          EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
           EVENT_ACTION: ${{ github.event.action }}
           TRUSTED_APPROVAL_PRODUCER: ${{ vars.CODEX_APPROVAL_EXCLUSIVE_PRODUCER }}
 
@@ -335,7 +339,7 @@ jobs:
 
               set_status(sha, "pending", "Waiting for Codex review of this commit")
               try:
-                  if event_action in {"synchronize", "converted_to_draft"}:
+                  if event_action == "requested":
                       pr = disable_auto_merge(pr)
                   if pr["isDraft"] is True:
                       return
