@@ -1,7 +1,10 @@
 <UserControl x:Class="SpaceMap.App.Views.OmittedItemsPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Expander Header="Detected omissions" IsExpanded="True">
+    <Expander IsExpanded="False" Padding="5">
+        <Expander.Header>
+            <TextBlock Text="{Binding OmittedItems.Items.Count, StringFormat='Omissions ({0:N0})'}" />
+        </Expander.Header>
         <ListBox ItemsSource="{Binding OmittedItems.Items}"
                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"

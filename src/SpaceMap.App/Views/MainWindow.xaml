@@ -5,10 +5,10 @@
         Title="SpaceMap"
         Width="1280"
         Height="820"
-        MinWidth="1080"
-        MinHeight="720"
-        Background="#F5F5F1">
-    <Grid Margin="18">
+        MinWidth="900"
+        MinHeight="640"
+        Background="#F1F5F3">
+    <Grid Margin="16">
         <views:ScanWorkspaceView />
     </Grid>
 </Window>

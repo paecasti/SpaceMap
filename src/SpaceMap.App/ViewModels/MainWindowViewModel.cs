@@ -139,8 +139,13 @@ public sealed class MainWindowViewModel : ObservableObject
                 }
             });
 
+        if (restored.ScopeSummary.Count == 1)
+        {
+            ScanWorkspace.ScopePath = restored.ScopeSummary[0];
+        }
+        ScanWorkspace.StatusText = "Restored";
         RestoredSnapshotBanner.IsVisible = true;
-        RestoredSnapshotBanner.Message = $"Restored snapshot {restored.ScanId}. Marked as potentially outdated.";
+        RestoredSnapshotBanner.Message = "Showing saved results. Start a new scan to check for changes.";
         await LoadListingAsync(restored.ViewState.CurrentPath);
     }
 
@@ -150,6 +155,8 @@ public sealed class MainWindowViewModel : ObservableObject
             ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
             : ScanWorkspace.ScopePath;
 
+        OmittedItems.Items.Clear();
+        ScanIssuePanel.Items.Clear();
         var response = await _diskScanService.StartScanAsync(new ScanScope(ScopeMode.SinglePath, [scopePath]));
         ScanId = response.ScanId;
         ScanWorkspace.HasActiveScan = true;
@@ -326,7 +333,11 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private void HandleScanIssueReported(object? sender, ScanIssueEvent issue)
     {
-        RunOnUiThread(() => ScanIssuePanel.Items.Add($"{issue.ReasonCode}: {issue.Path}"));
+        RunOnUiThread(() =>
+        {
+            ScanIssuePanel.Items.Add($"{issue.ReasonCode}: {issue.Path}");
+            OmittedItems.Items.Add(new OmittedSummary(issue.Path, issue.ReasonCode, issue.ReasonDetail, issue.AffectsPartialResult));
+        });
     }
 
     private void NotifyCommands()
