@@ -1,8 +1,10 @@
 <Application x:Class="SpaceMap.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:SpaceMap.App.Controls"
              Startup="OnStartup">
     <Application.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <controls:SizeConverter x:Key="Size" />
     </Application.Resources>
 </Application>
