@@ -87,26 +87,81 @@
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource Panel}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Folders" Style="{StaticResource Heading}" Margin="0,0,0,12" />
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="Space map" Style="{StaticResource Heading}" />
+                        <TextBlock Foreground="#546F66" Margin="0,4,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="Real size on this page · Click a folder to explore" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ScanWorkspace.HasActiveScan}" Value="True">
+                                            <Setter Property="Text" Value="Scanning · Preliminary sizes" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
                     <Grid>
-                        <controls:TreemapControl BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                                 ScrollViewer.CanContentScroll="False" HorizontalContentAlignment="Stretch"
-                                                 ItemsSource="{Binding ResultsSummary.TopItems}"
-                                                 SelectedItem="{Binding Results.SelectedItem, Mode=TwoWay}">
-                            <controls:TreemapControl.ItemTemplate>
+                        <ItemsControl ItemsSource="{Binding ResultsSummary.TopItems}" AlternationCount="5" ClipToBounds="True"
+                                      KeyboardNavigation.TabNavigation="Once">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <controls:TreemapControl />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Margin="0,0,0,5" ToolTip="{Binding Path}"
-                                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding Path}">
-                                        <StackPanel>
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding RealSizeBytes, Converter={StaticResource Size}}" />
+                                    <Button Click="ActivateTile" SizeChanged="ResizeTile" AutomationProperties.Name="{Binding Name}"
+                                            Foreground="White" BorderBrush="White" ClipToBounds="True">
+                                        <Button.ToolTip>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Path}" />
+                                                <TextBlock Text="{Binding RealSizeBytes, Converter={StaticResource Size}}" />
+                                            </StackPanel>
+                                        </Button.ToolTip>
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Background" Value="#146454" />
+                                                <Setter Property="Cursor" Value="Hand" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="{TemplateBinding Background}" BorderBrush="White"
+                                                                    BorderThickness="1" CornerRadius="5" Padding="8" ClipToBounds="True">
+                                                                <ContentPresenter VerticalAlignment="Center" />
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="1">
+                                                        <Setter Property="Background" Value="#365D88" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="2">
+                                                        <Setter Property="Background" Value="#895031" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="3">
+                                                        <Setter Property="Background" Value="#585181" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="4">
+                                                        <Setter Property="Background" Value="#236A75" />
+                                                    </DataTrigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#102F32" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel HorizontalAlignment="Stretch">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding RealSizeBytes, Converter={StaticResource Size}}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Button>
                                 </DataTemplate>
-                            </controls:TreemapControl.ItemTemplate>
-                        </controls:TreemapControl>
-                        <TextBlock Text="No folders to display" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#546F66">
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="No space to display" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#546F66">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Collapsed" />

@@ -15,6 +15,7 @@
             <Button Command="{Binding NextPageCommand}" Content="Next" Padding="8,3" />
         </StackPanel>
         <DataGrid AutoGenerateColumns="False"
+                  SelectionChanged="RevealSelection"
                   GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E4EBE7"
                   RowHeight="30" ColumnHeaderHeight="32" BorderBrush="#DFE8E3"
                   AlternatingRowBackground="#F6F9F7" Background="White"
@@ -57,6 +58,11 @@
                             </ToolTip>
                         </Setter.Value>
                     </Setter>
+                    <Style.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Background" Value="#BCE8D9" />
+                        </Trigger>
+                    </Style.Triggers>
                 </Style>
             </DataGrid.RowStyle>
             <DataGrid.Columns>

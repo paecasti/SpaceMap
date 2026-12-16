@@ -13,6 +13,14 @@ public partial class DirectoryBreakdownView : UserControl
         InitializeComponent();
     }
 
+    private void RevealSelection(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is DataGrid { SelectedItem: ListChildItem item } grid)
+        {
+            grid.ScrollIntoView(item);
+        }
+    }
+
     private void OpenDirectory(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton == MouseButton.Left &&
