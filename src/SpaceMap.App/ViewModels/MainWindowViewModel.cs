@@ -15,6 +15,8 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly StartupRestoreCoordinator _startupRestoreCoordinator;
 
     private string? _scanId;
+    private int _listingVersion;
+    private bool _loadingPage;
 
     public MainWindowViewModel(IDiskScanService diskScanService, StartupRestoreCoordinator startupRestoreCoordinator)
     {
@@ -41,6 +43,25 @@ public sealed class MainWindowViewModel : ObservableObject
         SetRealSortCommand = new AsyncRelayCommand(() => ApplySortAsync(SortMode.RealDesc));
         SetLogicalSortCommand = new AsyncRelayCommand(() => ApplySortAsync(SortMode.LogicalDesc));
         SetNameSortCommand = new AsyncRelayCommand(() => ApplySortAsync(SortMode.NameAsc));
+        PreviousPageCommand = new AsyncRelayCommand(
+            () => LoadListingAsync(Navigation.CurrentPath, DirectoryBreakdown.Offset - DirectoryBreakdownViewModel.PageSize),
+            () => !_loadingPage && !HasActiveScan && DirectoryBreakdown.Offset > 0);
+        NextPageCommand = new AsyncRelayCommand(
+            () => LoadListingAsync(Navigation.CurrentPath, DirectoryBreakdown.Offset + DirectoryBreakdownViewModel.PageSize),
+            () => !_loadingPage && !HasActiveScan && DirectoryBreakdown.Offset + DirectoryBreakdown.Items.Count < DirectoryBreakdown.Total);
+
+        Results.PropertyChanged += (_, _) =>
+        {
+            ((AsyncRelayCommand)OpenSelectedPathCommand).NotifyCanExecuteChanged();
+            ((AsyncRelayCommand)CopySelectedPathCommand).NotifyCanExecuteChanged();
+        };
+        DirectoryBreakdown.PropertyChanged += async (_, args) =>
+        {
+            if (args.PropertyName == nameof(DirectoryBreakdown.MinimumSizeBytes) && !HasActiveScan)
+            {
+                await RefreshCurrentPathAsync();
+            }
+        };
 
         _diskScanService.ScanProgressChanged += HandleProgressChanged;
         _diskScanService.PartialBreakdownPublished += HandlePartialBreakdownPublished;
@@ -91,6 +112,9 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public ICommand SetNameSortCommand { get; }
 
+    public AsyncRelayCommand PreviousPageCommand { get; }
+    public AsyncRelayCommand NextPageCommand { get; }
+
     public bool HasActiveScan => ScanWorkspace.HasActiveScan;
 
     public async Task InitializeAsync()
@@ -101,10 +125,9 @@ public sealed class MainWindowViewModel : ObservableObject
             return;
         }
 
-        ScanId = restored.ScanId;
-        Navigation.CurrentPath = restored.ViewState.CurrentPath;
         DirectoryBreakdown.SortMode = restored.ViewState.SortMode;
         DirectoryBreakdown.MinimumSizeBytes = restored.ViewState.MinimumSizeBytes;
+        ScanId = restored.ScanId;
 
         RunOnUiThread(
             () =>
@@ -194,32 +217,55 @@ public sealed class MainWindowViewModel : ObservableObject
         NativeActionToast.IsError = !result.Succeeded;
     }
 
-    private async Task LoadListingAsync(string path)
+    private async Task LoadListingAsync(string path, int offset = 0)
     {
-        if (ScanId is null)
+        var scanId = ScanId;
+        if (scanId is null)
         {
             return;
         }
 
-        var result = await _diskScanService.ListChildrenAsync(
-            ScanId,
-            path,
-            DirectoryBreakdown.SortMode,
-            DirectoryBreakdown.MinimumSizeBytes,
-            500,
-            0);
+        var version = ++_listingVersion;
+        _loadingPage = true;
+        PreviousPageCommand.NotifyCanExecuteChanged();
+        NextPageCommand.NotifyCanExecuteChanged();
+        Navigation.CurrentPath = path;
+        ChildListingResult result;
+        try
+        {
+            result = await _diskScanService.ListChildrenAsync(
+                scanId,
+                path,
+                DirectoryBreakdown.SortMode,
+                DirectoryBreakdown.MinimumSizeBytes,
+                DirectoryBreakdownViewModel.PageSize,
+                offset);
+        }
+        finally
+        {
+            if (version == _listingVersion)
+            {
+                _loadingPage = false;
+            }
+        }
+
+        // A newer filter or navigation request may have finished first.
+        if (version != _listingVersion || scanId != ScanId)
+        {
+            return;
+        }
 
         Navigation.CurrentPath = result.Path;
         RunOnUiThread(
             () =>
             {
-                DirectoryBreakdown.Items.Clear();
+                Results.SelectedItem = null;
+                DirectoryBreakdown.SetPage(result, offset);
                 ResultsSummary.TopItems.Clear();
                 Navigation.BreadcrumbItems.Clear();
 
                 foreach (var item in result.Items)
                 {
-                    DirectoryBreakdown.Items.Add(item);
                     if (item.Kind == NodeKind.Directory && ResultsSummary.TopItems.Count < 8)
                     {
                         ResultsSummary.TopItems.Add(item);
@@ -233,7 +279,7 @@ public sealed class MainWindowViewModel : ObservableObject
             });
 
         await _startupRestoreCoordinator.SaveViewStateAsync(
-            ScanId,
+            scanId,
             result.Path,
             result.Breadcrumb.Select(x => x.Path).ToArray(),
             DirectoryBreakdown.SortMode,
@@ -285,6 +331,8 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private void NotifyCommands()
     {
+        PreviousPageCommand.NotifyCanExecuteChanged();
+        NextPageCommand.NotifyCanExecuteChanged();
         ((AsyncRelayCommand)StartScanCommand).NotifyCanExecuteChanged();
         ((AsyncRelayCommand)CancelScanCommand).NotifyCanExecuteChanged();
         ((AsyncRelayCommand)RefreshCommand).NotifyCanExecuteChanged();

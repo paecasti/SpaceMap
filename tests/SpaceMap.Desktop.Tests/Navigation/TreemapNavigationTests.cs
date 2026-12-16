@@ -15,6 +15,50 @@ namespace SpaceMap.Desktop.Tests.Navigation;
 public sealed class TreemapNavigationTests
 {
     [Fact]
+    public async Task SelectingAndClearingRows_UpdatesBothPathCommands()
+    {
+        var service = new FakeNavigationDiskScanService();
+        var vm = new MainWindowViewModel(service, CreateCoordinator(service));
+        await vm.InitializeAsync();
+        var openStates = new List<bool>();
+        var copyStates = new List<bool>();
+        vm.OpenSelectedPathCommand.CanExecuteChanged += (_, _) => openStates.Add(vm.OpenSelectedPathCommand.CanExecute(null));
+        vm.CopySelectedPathCommand.CanExecuteChanged += (_, _) => copyStates.Add(vm.CopySelectedPathCommand.CanExecute(null));
+
+        var row = vm.DirectoryBreakdown.Items.Single();
+        row.Name.Should().Be("child");
+        vm.Results.SelectedItem = row;
+        vm.Results.SelectedItem = null;
+
+        openStates.Should().Equal(true, false);
+        copyStates.Should().Equal(true, false);
+    }
+
+    [Fact]
+    public async Task PagingAndFiltering_ReachLastRowAndResetOffset()
+    {
+        var service = new FakeNavigationDiskScanService { ItemCount = 501 };
+        var vm = new MainWindowViewModel(service, CreateCoordinator(service));
+        await vm.InitializeAsync();
+        vm.DirectoryBreakdown.Items.Should().HaveCount(500);
+        vm.PreviousPageCommand.CanExecute(null).Should().BeFalse();
+        vm.NextPageCommand.CanExecute(null).Should().BeTrue();
+
+        vm.Results.SelectedItem = vm.DirectoryBreakdown.Items.First();
+        vm.NextPageCommand.Execute(null);
+        vm.DirectoryBreakdown.Items.Single().RealSizeBytes.Should().Be(1);
+        vm.Results.SelectedItem.Should().BeNull();
+        vm.NextPageCommand.CanExecute(null).Should().BeFalse();
+        vm.PreviousPageCommand.CanExecute(null).Should().BeTrue();
+
+        vm.DirectoryBreakdown.MinimumSizeBytes = 500;
+        vm.DirectoryBreakdown.Offset.Should().Be(0);
+        vm.DirectoryBreakdown.Items.Select(x => x.RealSizeBytes).Should().Equal(501L, 500L);
+        vm.DirectoryBreakdown.MinimumSizeBytes = null;
+        vm.DirectoryBreakdown.Total.Should().Be(501);
+    }
+
+    [Fact]
     public async Task NavigateCommand_LoadsListingIntoViewModel()
     {
         var service = new FakeNavigationDiskScanService();
@@ -40,6 +84,7 @@ public sealed class TreemapNavigationTests
 
 internal sealed class FakeNavigationDiskScanService : IDiskScanService
 {
+    public int ItemCount { get; init; } = 1;
     public event EventHandler<ScanProgressEvent>? ScanProgressChanged;
     public event EventHandler<PartialBreakdownEvent>? PartialBreakdownPublished;
     public event EventHandler<ScanIssueEvent>? ScanIssueReported;
@@ -50,8 +95,15 @@ internal sealed class FakeNavigationDiskScanService : IDiskScanService
     public Task<SpaceMap.Core.Application.Actions.NativeActionResult> CopyPathAsync(string path, CancellationToken cancellationToken = default) =>
         Task.FromResult(new SpaceMap.Core.Application.Actions.NativeActionResult(true, null, "ok"));
 
-    public Task<ChildListingResult> ListChildrenAsync(string scanId, string path, SortMode sort, long? minimumSizeBytes, int limit, int offset, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new ChildListingResult(path, [new ListChildItem(path + "\\child", NodeKind.Directory, 42, 42, false)], 1, false, 0, [new BreadcrumbItem(@"C:\demo", "demo"), new BreadcrumbItem(path, "child")]));
+    public Task<ChildListingResult> ListChildrenAsync(string scanId, string path, SortMode sort, long? minimumSizeBytes, int limit, int offset, CancellationToken cancellationToken = default)
+    {
+        var rows = Enumerable.Range(1, ItemCount).Reverse()
+            .Where(size => size >= (minimumSizeBytes ?? 0))
+            .Select(size => new ListChildItem(Path.Combine(path, ItemCount == 1 ? "child" : $"child-{size}"),
+                NodeKind.Directory, size, size, false)).ToArray();
+        return Task.FromResult(new ChildListingResult(path, rows.Skip(offset).Take(limit).ToArray(),
+            rows.Length, false, 0, [new BreadcrumbItem(@"C:\demo", "demo"), new BreadcrumbItem(path, "child")]));
+    }
 
     public Task<SpaceMap.Core.Application.Actions.NativeActionResult> OpenPathAsync(string path, CancellationToken cancellationToken = default) =>
         Task.FromResult(new SpaceMap.Core.Application.Actions.NativeActionResult(true, null, "ok"));

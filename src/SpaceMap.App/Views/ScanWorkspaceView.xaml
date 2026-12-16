@@ -43,15 +43,24 @@
 
         <Grid Grid.Row="2" Margin="0,16,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.1*" />
-                <ColumnDefinition Width="1.4*" />
-                <ColumnDefinition Width="0.9*" />
+                <ColumnDefinition Width="1*" />
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="0.7*" />
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0" Margin="0,0,12,0" Padding="14" Background="#FAFAF6" BorderBrush="#D8D3C8" BorderThickness="1" CornerRadius="18">
-                <StackPanel>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="3*" />
+                        <RowDefinition Height="2*" />
+                    </Grid.RowDefinitions>
                     <TextBlock FontSize="18" FontWeight="SemiBold" Text="Root treemap" />
-                    <controls:TreemapControl Margin="0,12,0,0"
+                    <controls:TreemapControl Grid.Row="1" Margin="0,12,0,0"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.CanContentScroll="False"
+                                             HorizontalContentAlignment="Stretch"
                                              ItemsSource="{Binding ResultsSummary.TopItems}"
                                              SelectedItem="{Binding Results.SelectedItem, Mode=TwoWay}">
                         <controls:TreemapControl.ItemTemplate>
@@ -63,35 +72,34 @@
                                         Background="#2E7D6D"
                                         Foreground="White">
                                     <StackPanel>
-                                        <TextBlock FontWeight="SemiBold" Text="{Binding Path}" TextWrapping="Wrap" />
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Margin="0,4,0,0" Text="{Binding RealSizeBytes, StringFormat='Real: {0:N0} bytes'}" />
                                     </StackPanel>
                                 </Button>
                             </DataTemplate>
                         </controls:TreemapControl.ItemTemplate>
                     </controls:TreemapControl>
-                    <views:ResultsSummaryView Margin="0,12,0,0" />
-                </StackPanel>
+                    <views:ResultsSummaryView Grid.Row="2" Margin="0,12,0,0" />
+                </Grid>
             </Border>
 
             <Border Grid.Column="1" Margin="0,0,12,0" Padding="14" Background="#FFFFFF" BorderBrush="#D8D3C8" BorderThickness="1" CornerRadius="18">
-                <StackPanel>
-                    <DockPanel LastChildFill="False">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" LastChildFill="False">
                         <TextBlock FontSize="18" FontWeight="SemiBold" Text="Directory breakdown" />
                         <Button Margin="8,0,0,0" Command="{Binding SetRealSortCommand}" Content="Real" />
                         <Button Margin="8,0,0,0" Command="{Binding SetLogicalSortCommand}" Content="Logical" />
                         <Button Margin="8,0,0,0" Command="{Binding SetNameSortCommand}" Content="Name" />
                     </DockPanel>
                     <views:DirectoryBreakdownView Margin="0,12,0,0" />
-                    <views:ResultsContextMenu Margin="0,8,0,0" />
-                </StackPanel>
+                </DockPanel>
             </Border>
 
-            <StackPanel Grid.Column="2">
+            <DockPanel Grid.Column="2">
+                <views:CloseScanConfirmationDialog DockPanel.Dock="Bottom" Margin="0,12,0,0" />
+                <views:NativeActionToast DockPanel.Dock="Bottom" Margin="0,12,0,0" />
                 <views:OmittedItemsPanel />
-                <views:NativeActionToast Margin="0,12,0,0" />
-                <views:CloseScanConfirmationDialog Margin="0,12,0,0" />
-            </StackPanel>
+            </DockPanel>
         </Grid>
 
         <DockPanel Grid.Row="3" Margin="0,16,0,0">
