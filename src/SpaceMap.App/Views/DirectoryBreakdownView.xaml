@@ -23,14 +23,25 @@
                   SelectedItem="{Binding Results.SelectedItem, Mode=TwoWay}">
             <DataGrid.RowStyle>
                 <Style TargetType="DataGridRow">
-                    <Setter Property="ToolTip" Value="{Binding Path}" />
+                    <EventSetter Event="MouseDoubleClick" Handler="OpenDirectory" />
+                    <Setter Property="ToolTip">
+                        <Setter.Value>
+                            <ToolTip>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Path}" />
+                                    <TextBlock Text="{Binding RealSizeBytes, StringFormat='Real: {0:N0} bytes'}" />
+                                    <TextBlock Text="{Binding LogicalSizeBytes, StringFormat='Logical: {0:N0} bytes'}" />
+                                </StackPanel>
+                            </ToolTip>
+                        </Setter.Value>
+                    </Setter>
                 </Style>
             </DataGrid.RowStyle>
             <DataGrid.Columns>
                 <DataGridTextColumn Width="*" MinWidth="180" Binding="{Binding Name, Mode=OneWay}" Header="Name" />
                 <DataGridTextColumn Width="Auto" Binding="{Binding Kind}" Header="Type" />
-                <DataGridTextColumn Width="Auto" Binding="{Binding RealSizeBytes, StringFormat={}{0:N0}}" Header="Real bytes" />
-                <DataGridTextColumn Width="Auto" Binding="{Binding LogicalSizeBytes, StringFormat={}{0:N0}}" Header="Logical bytes" />
+                <DataGridTextColumn Width="Auto" Binding="{Binding RealSizeBytes, Converter={StaticResource Size}, Mode=OneWay}" Header="Real size" />
+                <DataGridTextColumn Width="Auto" Binding="{Binding LogicalSizeBytes, Converter={StaticResource Size}, Mode=OneWay}" Header="Logical size" />
                 <DataGridCheckBoxColumn Width="55" Binding="{Binding Partial}" Header="Partial" />
             </DataGrid.Columns>
         </DataGrid>

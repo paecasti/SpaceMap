@@ -20,7 +20,7 @@
                                 Content=">" />
                         <StackPanel>
                             <TextBlock FontWeight="SemiBold" Text="{Binding Name}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding RealSizeBytes, StringFormat='Real: {0:N0} bytes'}" />
+                            <TextBlock Text="{Binding RealSizeBytes, Converter={StaticResource Size}}" />
                         </StackPanel>
                     </DockPanel>
                 </DataTemplate>
