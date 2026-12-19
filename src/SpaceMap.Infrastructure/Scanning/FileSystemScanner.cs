@@ -24,7 +24,7 @@ public sealed class FileSystemScanner(OmissionClassifier omissionClassifier)
 
         var pendingNodes = new List<PathNode>(DefaultBatchSize);
         var omissions = new List<OmittedItem>();
-        var scanCounter = new ScanCounter();
+        long entriesProcessed = 0;
 
         async Task FlushPendingNodesAsync()
         {
@@ -38,13 +38,10 @@ public sealed class FileSystemScanner(OmissionClassifier omissionClassifier)
             await onNodesBatchPersisted(batch, cancellationToken);
         }
 
-        async ValueTask EmitNodeAsync(PathNode node)
+        void RecordOmission(OmittedItem item)
         {
-            pendingNodes.Add(node);
-            if (pendingNodes.Count >= DefaultBatchSize)
-            {
-                await FlushPendingNodesAsync();
-            }
+            omissions.Add(item);
+            onOmission?.Invoke(item);
         }
 
         foreach (var root in normalizedRoots)
@@ -52,23 +49,20 @@ public sealed class FileSystemScanner(OmissionClassifier omissionClassifier)
             cancellationToken.ThrowIfCancellationRequested();
             if (!Directory.Exists(root))
             {
-                var omitted = omissionClassifier.PathUnavailable(scanId, root, "The configured root path does not exist.");
-                omissions.Add(omitted);
-                onOmission?.Invoke(omitted);
+                RecordOmission(omissionClassifier.PathUnavailable(scanId, root, "The configured root path does not exist."));
                 continue;
             }
 
-            await ProcessDirectoryAsync(
-                scanId,
-                root,
-                null,
-                0,
-                scanCounter,
-                cancellationToken,
-                omissions,
-                onEntriesProcessed,
-                onOmission,
-                EmitNodeAsync);
+            foreach (var node in WalkDirectory(scanId, root, cancellationToken, RecordOmission))
+            {
+                entriesProcessed++;
+                onEntriesProcessed?.Invoke(entriesProcessed);
+                pendingNodes.Add(node);
+                if (pendingNodes.Count >= DefaultBatchSize)
+                {
+                    await FlushPendingNodesAsync();
+                }
+            }
         }
 
         await FlushPendingNodesAsync();
@@ -76,151 +70,89 @@ public sealed class FileSystemScanner(OmissionClassifier omissionClassifier)
 
         return new ScanExecutionResult(
             omissions,
-            scanCounter.EntriesProcessed,
+            entriesProcessed,
             stopwatch.ElapsedMilliseconds,
             omissions.Any(x => x.AffectsPartialResult));
     }
 
-    private async ValueTask<DirectoryAggregate> ProcessDirectoryAsync(
-        string scanId,
-        string directoryPath,
-        string? parentNodeId,
-        int depth,
-        ScanCounter scanCounter,
-        CancellationToken cancellationToken,
-        List<OmittedItem> omissions,
-        Action<long>? onEntriesProcessed,
-        Action<OmittedItem>? onOmission,
-        Func<PathNode, ValueTask> emitNodeAsync)
+    private IEnumerable<PathNode> WalkDirectory(
+        string scanId, string root, CancellationToken cancellationToken, Action<OmittedItem> recordOmission)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var normalizedPath = NormalizePath(directoryPath);
-        var nodeId = Guid.NewGuid().ToString("N");
-        long realSize = 0;
-        long logicalSize = 0;
-        int directChildren = 0;
-        int descendants = 0;
-        bool partial = false;
-
-        IEnumerable<FileSystemInfo> entries;
+        // Keep unfinished directories on the heap. Emit each parent after all its children.
+        var stack = new Stack<DirectoryFrame>();
+        stack.Push(new DirectoryFrame(root, null));
         try
         {
-            entries = new DirectoryInfo(normalizedPath).EnumerateFileSystemInfos();
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            var omitted = omissionClassifier.PermissionDenied(scanId, normalizedPath, ex.Message);
-            omissions.Add(omitted);
-            onOmission?.Invoke(omitted);
-            partial = true;
-            entries = Array.Empty<FileSystemInfo>();
-        }
-        catch (IOException ex)
-        {
-            var omitted = omissionClassifier.IoError(scanId, normalizedPath, ex.Message);
-            omissions.Add(omitted);
-            onOmission?.Invoke(omitted);
-            partial = true;
-            entries = Array.Empty<FileSystemInfo>();
-        }
-
-        foreach (var entry in entries)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            while (stack.TryPeek(out var current))
             {
-                var omitted = omissionClassifier.SymlinkSkipped(scanId, entry.FullName);
-                omissions.Add(omitted);
-                onOmission?.Invoke(omitted);
-                partial = true;
-                continue;
-            }
-
-            directChildren++;
-            try
-            {
-                if (entry is DirectoryInfo directoryInfo)
+                cancellationToken.ThrowIfCancellationRequested();
+                FileSystemInfo? entry = null;
+                long size = 0;
+                bool isLink = false;
+                try
                 {
-                    var childDirectory = await ProcessDirectoryAsync(
-                        scanId,
-                        directoryInfo.FullName,
-                        nodeId,
-                        depth + 1,
-                        scanCounter,
-                        cancellationToken,
-                        omissions,
-                        onEntriesProcessed,
-                        onOmission,
-                        emitNodeAsync);
-                    realSize += childDirectory.RealSizeBytes;
-                    logicalSize += childDirectory.LogicalSizeBytes;
-                    descendants += 1 + childDirectory.DescendantCount;
-                    partial |= childDirectory.Partial;
+                    current.Entries ??= new DirectoryInfo(current.Path).EnumerateFileSystemInfos().GetEnumerator();
+                    if (current.Entries.MoveNext())
+                    {
+                        entry = current.Entries.Current;
+                        isLink = entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
+                        if (!isLink && entry is FileInfo file && file.Exists)
+                        {
+                            size = file.Length;
+                        }
+                    }
                 }
-                else if (entry is FileInfo fileInfo)
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
                 {
-                    long size = fileInfo.Exists ? fileInfo.Length : 0;
-                    scanCounter.EntriesProcessed++;
-                    onEntriesProcessed?.Invoke(scanCounter.EntriesProcessed);
-                    await emitNodeAsync(
-                        new PathNode(
-                        Guid.NewGuid().ToString("N"),
-                        scanId,
-                        nodeId,
-                        NormalizePath(fileInfo.FullName),
-                        fileInfo.Name,
-                        NodeKind.File,
-                        depth + 1,
-                        size,
-                        size,
-                        0,
-                        0,
-                        false));
-                    realSize += size;
-                    logicalSize += size;
-                    descendants++;
+                    var path = entry?.FullName ?? current.Path;
+                    recordOmission(ex is UnauthorizedAccessException
+                        ? omissionClassifier.PermissionDenied(scanId, path, ex.Message)
+                        : omissionClassifier.IoError(scanId, path, ex.Message));
+                    current.Partial = true;
+                    // A failed enumerator cannot be resumed. A failed entry can be skipped.
+                    if (entry is not null)
+                    {
+                        continue;
+                    }
+                }
+
+                if (entry is null)
+                {
+                    stack.Pop().Dispose();
+                    var directory = current.ToNode(scanId, stack.Count);
+                    if (stack.TryPeek(out var parent))
+                    {
+                        parent.AddChild(directory);
+                    }
+
+                    yield return directory;
+                }
+                else if (isLink)
+                {
+                    recordOmission(omissionClassifier.SymlinkSkipped(scanId, entry.FullName));
+                    current.Partial = true;
+                }
+                else if (entry is DirectoryInfo)
+                {
+                    stack.Push(new DirectoryFrame(entry.FullName, current.NodeId));
+                }
+                else
+                {
+                    var node = new PathNode(
+                        Guid.NewGuid().ToString("N"), scanId, current.NodeId, entry.FullName,
+                        entry.Name, NodeKind.File, stack.Count, size, size, 0, 0, false);
+                    current.AddChild(node);
+                    yield return node;
                 }
             }
-            catch (UnauthorizedAccessException ex)
+        }
+        finally
+        {
+            foreach (var frame in stack)
             {
-                var omitted = omissionClassifier.PermissionDenied(scanId, entry.FullName, ex.Message);
-                omissions.Add(omitted);
-                onOmission?.Invoke(omitted);
-                partial = true;
-            }
-            catch (IOException ex)
-            {
-                var omitted = omissionClassifier.IoError(scanId, entry.FullName, ex.Message);
-                omissions.Add(omitted);
-                onOmission?.Invoke(omitted);
-                partial = true;
+                frame.Dispose();
             }
         }
-
-        scanCounter.EntriesProcessed++;
-        onEntriesProcessed?.Invoke(scanCounter.EntriesProcessed);
-
-        var directoryNode = new PathNode(
-            nodeId,
-            scanId,
-            parentNodeId,
-            normalizedPath,
-            GetLabel(normalizedPath),
-            NodeKind.Directory,
-            depth,
-            realSize,
-            logicalSize,
-            directChildren,
-            descendants,
-            partial);
-        await emitNodeAsync(directoryNode);
-
-        return new DirectoryAggregate(
-            directoryNode.NodeId,
-            directoryNode.RealSizeBytes,
-            directoryNode.LogicalSizeBytes,
-            directoryNode.DescendantCount,
-            directoryNode.Partial);
     }
 
     private static IReadOnlyList<string> ResolveRoots(ScanScope scope)
@@ -255,16 +187,32 @@ public sealed class FileSystemScanner(OmissionClassifier omissionClassifier)
         return Path.GetFileName(path);
     }
 
-    private sealed record DirectoryAggregate(
-        string NodeId,
-        long RealSizeBytes,
-        long LogicalSizeBytes,
-        int DescendantCount,
-        bool Partial);
-
-    private sealed class ScanCounter
+    private sealed class DirectoryFrame(string path, string? parentNodeId) : IDisposable
     {
-        public long EntriesProcessed { get; set; }
+        private long realSize;
+        private long logicalSize;
+        private int directChildren;
+        private int descendants;
+
+        public string Path { get; } = path;
+        public string NodeId { get; } = Guid.NewGuid().ToString("N");
+        public IEnumerator<FileSystemInfo>? Entries { get; set; }
+        public bool Partial { get; set; }
+
+        public void AddChild(PathNode child)
+        {
+            directChildren++;
+            descendants += 1 + child.DescendantCount;
+            realSize += child.RealSizeBytes;
+            logicalSize += child.LogicalSizeBytes;
+            Partial |= child.Partial;
+        }
+
+        public PathNode ToNode(string scanId, int depth) =>
+            new(NodeId, scanId, parentNodeId, Path, GetLabel(Path), NodeKind.Directory,
+                depth, realSize, logicalSize, directChildren, descendants, Partial);
+
+        public void Dispose() => Entries?.Dispose();
     }
 }
 
